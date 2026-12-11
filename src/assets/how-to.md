@@ -36,6 +36,8 @@
 
 - The app runs entirely in your browser; your data is never sent to a server. Your data is kept while the browser tab is open (including if you reload the page), but the app starts fresh with no data when you close the tab or browser. You can use the Save/Load Data page to save and load data to and from a local JSON file on your own computer. This file will include all data maintained by this app (ladder parameters and owned TIPS).
 
+- **Analytics:** This app uses GoatCounter, a privacy-friendly analytics service, to count page views and understand which pages are useful. It records the page path, the referring site, approximate country, browser and screen information, and a rotating identifier used to estimate unique visits. It is designed not to create a persistent profile of individuals and does not set advertising cookies. None of your ladder parameters or TIPS holdings are sent. See the [GoatCounter privacy notice](https://www.goatcounter.com/help/privacy).
+
 ### Viewing Results
 
 - As you enter owned TIPS on the Build Your Ladder page, the app dynamically calculates the per-year after-tax surplus or shortfall in comparison to the desired after-tax cash flow.

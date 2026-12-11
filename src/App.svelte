@@ -43,6 +43,11 @@
     const onHash = () => {
       path = currentPath();
       window.scrollTo(0, 0);
+      // GoatCounter counts the initial page load itself but ignores the URL hash;
+      // record each hash-route change as its own page view.
+      window.goatcounter?.count?.({
+        path: location.pathname + location.search + location.hash,
+      });
     };
     window.addEventListener('hashchange', onHash);
     return () => window.removeEventListener('hashchange', onHash);
