@@ -4,13 +4,24 @@
 </script>
 
 <div class="card">
-  <div class="flex justify-between items-center mb-4">
-    <h1>Outstanding TIPS</h1>
-    <p class="text-secondary">TIPS Last Updated: {app.market?.tipsFetched}</p>
-    {#if app.market?.pricesFetched}
-      <p class="text-secondary">Prices approximate as of {app.market.pricesFetched}</p>
-    {/if}
-    <p class="text-secondary">Source: US Treasury Fiscal Data &amp; FedInvest</p>
+  <div class="tips-header mb-4">
+    <h1 style="margin-bottom: 0;">Outstanding TIPS</h1>
+    <div class="tips-meta">
+      <span class="meta-pill">
+        <span class="text-secondary">TIPS Last Updated:</span>
+        <strong>{app.market?.tipsFetched ?? '—'}</strong>
+      </span>
+      {#if app.market?.pricesFetched}
+        <span class="meta-pill">
+          <span class="text-secondary">Prices approximate as of:</span>
+          <strong>{app.market.pricesFetched}</strong>
+        </span>
+      {/if}
+      <span class="meta-pill">
+        <span class="text-secondary">Source:</span>
+        <strong>US Treasury Fiscal Data &amp; FedInvest</strong>
+      </span>
+    </div>
   </div>
 
   <div class="table-container" style="max-height: 600px;">
@@ -48,6 +59,33 @@
 </div>
 
 <style>
+  .tips-header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem 1.5rem;
+  }
+
+  .tips-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.75rem;
+  }
+
+  .meta-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.3rem 0.75rem;
+    background-color: var(--bg-primary);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-full);
+    font-size: 0.85rem;
+    color: var(--text-primary);
+  }
+
   .price-cell {
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
