@@ -60,6 +60,8 @@ export interface HoldingRow extends Holding {
   maturity_date: string;
   coupon_rate: number;
   prev_quantity: number;
+  adjusted_bid_price?: number | null;
+  adjusted_ask_price?: number | null;
 }
 
 export interface LadderYear {

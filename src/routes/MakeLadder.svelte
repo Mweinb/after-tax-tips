@@ -22,6 +22,11 @@
 
   const rows = $derived(app.holdingRows);
   const changes = $derived(changeList(rows));
+  const totalApproxCost = $derived.by(() => {
+    const priced = changes.filter((c) => c.approx_cost != null);
+    if (priced.length === 0) return null;
+    return Math.round(priced.reduce((sum, c) => sum + c.approx_cost!, 0) * 100) / 100;
+  });
   const balanceByYear = $derived(
     new Map(app.ladderYears.map((r) => [r.year, app.specs.use_pretax ? r.pretax_balance : r.balance])),
   );
@@ -224,7 +229,7 @@
   </div>
 </div>
 
-<Modal bind:open={changeListOpen} contentStyle="max-width: 850px;">
+<Modal bind:open={changeListOpen} contentStyle="width: fit-content; min-width: min(850px, 95vw); max-width: 95vw;">
   <h2>Change List</h2>
   <p class="text-secondary mb-4">
     The following changes have been made to your owned TIPS. You can save this list to a CSV file.
@@ -239,6 +244,7 @@
           <th>Coupon</th>
           <th>Account Type</th>
           <th class="text-right">Quantity</th>
+          <th class="text-right">Approx Cost</th>
         </tr>
       </thead>
       <tbody>
@@ -251,11 +257,27 @@
             <td>{c.row.coupon_rate}%</td>
             <td>{accountTypeLabel(c.row.account_type)}</td>
             <td class="text-right {cls}" style="font-weight:700;">{c.quantity > 0 ? `+${c.quantity}` : c.quantity}</td>
+            <td class="text-right {cls}" style="font-weight:700; font-variant-numeric: tabular-nums;">
+              {c.approx_cost != null ? formatBalance(c.approx_cost, true) : '---'}
+            </td>
           </tr>
         {:else}
-          <tr><td colspan="6" class="text-center text-secondary">No changes made.</td></tr>
+          <tr><td colspan="7" class="text-center text-secondary">No changes made.</td></tr>
         {/each}
       </tbody>
+      {#if changes.length > 0}
+        <tfoot>
+          <tr>
+            <td colspan="6" class="text-right"><strong>Total</strong></td>
+            <td
+              class="text-right {totalApproxCost != null ? balanceClass(totalApproxCost) : ''}"
+              style="font-weight:700; font-variant-numeric: tabular-nums;"
+            >
+              {totalApproxCost != null ? formatBalance(totalApproxCost, true) : '---'}
+            </td>
+          </tr>
+        </tfoot>
+      {/if}
     </table>
   </div>
   <div class="flex justify-between items-center">

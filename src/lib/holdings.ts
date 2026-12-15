@@ -71,6 +71,8 @@ export function buildHoldingRows(
       prev_quantity,
       maturity_date: tips.maturity_date,
       coupon_rate: tips.coupon_rate,
+      adjusted_bid_price: tips.adjusted_bid_price ?? null,
+      adjusted_ask_price: tips.adjusted_ask_price ?? null,
     });
   }
   return rows.sort((a, b) => a.maturity_date.localeCompare(b.maturity_date));
@@ -80,6 +82,7 @@ export interface Change {
   action: 'Buy' | 'Sell';
   row: HoldingRow;
   quantity: number; // signed difference
+  approx_cost: number | null;
 }
 
 export function changeList(rows: HoldingRow[]): Change[] {
@@ -87,14 +90,18 @@ export function changeList(rows: HoldingRow[]): Change[] {
     .filter((r) => r.quantity !== r.prev_quantity)
     .map((r) => {
       const diff = r.quantity - r.prev_quantity;
-      return { action: diff < 0 ? 'Sell' : 'Buy', row: r, quantity: diff };
+      const action = diff < 0 ? 'Sell' : 'Buy';
+      const unitPrice = action === 'Buy' ? r.adjusted_ask_price : r.adjusted_bid_price;
+      const approx_cost = unitPrice != null ? Math.round(diff * unitPrice * 100) / 100 : null;
+      return { action, row: r, quantity: diff, approx_cost };
     });
 }
 
 export function changeListCsv(changes: Change[]): string {
-  let csv = 'cusip,maturity_date,coupon_rate,account_type,quantity\n';
+  let csv = 'cusip,maturity_date,coupon_rate,account_type,quantity,approx_cost\n';
   for (const c of changes) {
-    csv += `${c.row.cusip},${c.row.maturity_date},${c.row.coupon_rate},${c.row.account_type},${c.quantity}\n`;
+    const cost = c.approx_cost != null ? c.approx_cost.toFixed(2) : '';
+    csv += `${c.row.cusip},${c.row.maturity_date},${c.row.coupon_rate},${c.row.account_type},${c.quantity},${cost}\n`;
   }
   return csv;
 }
