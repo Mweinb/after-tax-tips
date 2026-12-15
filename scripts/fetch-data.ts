@@ -129,12 +129,14 @@ async function fetchFedInvestPrices(): Promise<Map<string, FedInvestPrice> | nul
   }
 }
 
-function loadExistingPrices(): Map<string, FedInvestPrice> {
+function loadExistingPrices(): { prices: Map<string, FedInvestPrice>; pricesFetched: string | null } {
   const prices = new Map<string, FedInvestPrice>();
+  let pricesFetched: string | null = null;
   const tipsPath = resolve(outDir, 'tips.json');
-  if (!existsSync(tipsPath)) return prices;
+  if (!existsSync(tipsPath)) return { prices, pricesFetched };
   try {
     const existing = JSON.parse(readFileSync(tipsPath, 'utf8'));
+    if (typeof existing.prices_fetched === 'string') pricesFetched = existing.prices_fetched;
     for (const t of existing.data ?? []) {
       const bid_price = typeof t?.bid_price === 'number' && isFinite(t.bid_price) ? t.bid_price : null;
       const ask_price = typeof t?.ask_price === 'number' && isFinite(t.ask_price) ? t.ask_price : null;
@@ -145,7 +147,7 @@ function loadExistingPrices(): Map<string, FedInvestPrice> {
   } catch {
     // ignore corrupt existing snapshot
   }
-  return prices;
+  return { prices, pricesFetched };
 }
 
 async function main() {
@@ -157,15 +159,18 @@ async function main() {
   if (tips.length === 0) throw new Error('No TIPS records returned');
   if (cpi.length === 0) throw new Error('No CPI observations returned');
 
-  const prices = fedInvestPrices && fedInvestPrices.size > 0 ? fedInvestPrices : loadExistingPrices();
+  const fetched = new Date().toISOString().slice(0, 10);
+  const hasFreshPrices = fedInvestPrices !== null && fedInvestPrices.size > 0;
+  const existing = hasFreshPrices ? null : loadExistingPrices();
+  const prices = hasFreshPrices ? fedInvestPrices : existing!.prices;
+  const prices_fetched = hasFreshPrices ? fetched : existing!.pricesFetched;
   const tipsWithPrices = tips.map((t: any) => {
     const p = prices.get(t.cusip);
     return { ...t, bid_price: p?.bid_price ?? null, ask_price: p?.ask_price ?? null };
   });
 
-  const fetched = new Date().toISOString().slice(0, 10);
   mkdirSync(outDir, { recursive: true });
-  writeFileSync(resolve(outDir, 'tips.json'), JSON.stringify({ fetched, data: tipsWithPrices }));
+  writeFileSync(resolve(outDir, 'tips.json'), JSON.stringify({ fetched, prices_fetched, data: tipsWithPrices }));
   writeFileSync(resolve(outDir, 'cpi.json'), JSON.stringify({ fetched, data: cpi }));
   console.log(`Wrote ${tipsWithPrices.length} TIPS and ${cpi.length} CPI observations to ${outDir}`);
 }

@@ -26,6 +26,7 @@ export interface CpiPoint {
 
 export interface Snapshot<T> {
   fetched: string; // ISO date the snapshot was taken
+  prices_fetched?: string | null; // ISO date FedInvest prices were downloaded
   data: T[];
 }
 

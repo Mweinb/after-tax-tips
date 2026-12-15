@@ -67,6 +67,7 @@ export interface MarketData {
   tips: Tips[];
   cpi: CpiPoint[];
   tipsFetched: string;
+  pricesFetched?: string | null;
   cpiFetched: string;
   warning?: string;
 }
@@ -91,6 +92,7 @@ export async function loadMarketData(baseUrl: string, now: Date = new Date()): P
     tips,
     cpi: cpiSnap.data,
     tipsFetched: tipsSnap.fetched,
+    pricesFetched: tipsSnap.prices_fetched ?? null,
     cpiFetched: cpiSnap.fetched,
     warning: daily.warning,
   };
