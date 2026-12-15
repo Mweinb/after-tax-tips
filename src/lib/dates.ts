@@ -12,6 +12,12 @@ export function todayNY(now: Date = new Date()): { year: number; month: number; 
   return { year: get('year'), month: get('month'), day: get('day') };
 }
 
+/** Today's ISO date (YYYY-MM-DD) in New York */
+export function todayIsoNY(now: Date = new Date()): string {
+  const { year, month, day } = todayNY(now);
+  return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
 export function currentYear(now: Date = new Date()): number {
   return todayNY(now).year;
 }

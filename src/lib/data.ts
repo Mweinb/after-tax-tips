@@ -1,5 +1,5 @@
 import type { CpiPoint, Snapshot, Tips, TipsIssue } from './types';
-import { daysInMonth, firstOfMonth, todayNY } from './dates';
+import { daysInMonth, firstOfMonth, todayIsoNY, todayNY } from './dates';
 
 export interface DailyCpi {
   value: number;
@@ -39,6 +39,15 @@ export function withIndexRatios(tips: TipsIssue[], dailyCpi: number): Tips[] {
   return tips.map((t) => ({ ...t, index_ratio: round(dailyCpi / t.ref_cpi, 5) }));
 }
 
+/** Exclude TIPS whose maturity date is before today (New York time) */
+export function filterUnmaturedTips<T extends { maturity_date: string }>(
+  tips: T[],
+  now: Date = new Date(),
+): T[] {
+  const today = todayIsoNY(now);
+  return tips.filter((t) => t.maturity_date >= today);
+}
+
 export function latestCpi(cpi: CpiPoint[]): CpiPoint | undefined {
   let latest: CpiPoint | undefined;
   for (const c of cpi) if (!latest || c.as_of_date > latest.as_of_date) latest = c;
@@ -64,13 +73,13 @@ async function fetchJson<T>(url: string): Promise<Snapshot<T>> {
 }
 
 /** Load the TIPS and CPI snapshots published with the site */
-export async function loadMarketData(baseUrl: string): Promise<MarketData> {
+export async function loadMarketData(baseUrl: string, now: Date = new Date()): Promise<MarketData> {
   const [tipsSnap, cpiSnap] = await Promise.all([
     fetchJson<TipsIssue>(`${baseUrl}data/tips.json`),
     fetchJson<CpiPoint>(`${baseUrl}data/cpi.json`),
   ]);
-  const daily = computeDailyCpi(cpiSnap.data);
-  const tips = withIndexRatios(tipsSnap.data, daily.value).sort((a, b) =>
+  const daily = computeDailyCpi(cpiSnap.data, now);
+  const tips = withIndexRatios(filterUnmaturedTips(tipsSnap.data, now), daily.value).sort((a, b) =>
     a.maturity_date.localeCompare(b.maturity_date),
   );
   return {

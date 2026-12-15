@@ -11,6 +11,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { filterUnmaturedTips } from '../src/lib/data';
 
 const TIPS_URL =
   'https://api.fiscaldata.treasury.gov/services/api/fiscal_service/v1/accounting/od/tips_cpi_data_summary';
@@ -65,7 +66,7 @@ async function fetchTips() {
   }
   const tips = [...byCusip.values()] as { maturity_date: string; coupon_rate: number; ref_cpi: number }[];
   const valid = tips.filter((t) => t.maturity_date && isFinite(t.coupon_rate) && isFinite(t.ref_cpi) && t.ref_cpi > 0);
-  return valid.sort((a, b) => a.maturity_date.localeCompare(b.maturity_date));
+  return filterUnmaturedTips(valid).sort((a, b) => a.maturity_date.localeCompare(b.maturity_date));
 }
 
 async function fetchCpi(apiKey: string) {

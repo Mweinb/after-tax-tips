@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { computeDailyCpi, withIndexRatios } from '../src/lib/data';
-import { firstOfMonth, todayNY } from '../src/lib/dates';
+import { computeDailyCpi, filterUnmaturedTips, withIndexRatios } from '../src/lib/data';
+import { firstOfMonth, todayIsoNY, todayNY } from '../src/lib/dates';
 
 const cpi = [
   { as_of_date: '2026-06-01', cpi_value: 330.0 },
@@ -43,5 +43,19 @@ describe('index ratios and dates', () => {
     expect(firstOfMonth(2026, 2, -3)).toBe('2025-11-01');
     expect(firstOfMonth(2026, 12, 1)).toBe('2027-01-01');
     expect(todayNY(new Date('2026-01-01T03:00:00Z'))).toEqual({ year: 2025, month: 12, day: 31 });
+    expect(todayIsoNY(new Date('2026-01-01T03:00:00Z'))).toBe('2025-12-31');
+  });
+});
+
+describe('filterUnmaturedTips', () => {
+  it('excludes TIPS past maturity and keeps those maturing today or later', () => {
+    // 2026-10-16 in New York
+    const now = new Date('2026-10-16T16:00:00Z');
+    const items = [
+      { cusip: 'PAST', maturity_date: '2026-10-15' },
+      { cusip: 'TODAY', maturity_date: '2026-10-16' },
+      { cusip: 'FUTURE', maturity_date: '2027-01-15' },
+    ];
+    expect(filterUnmaturedTips(items, now).map((t) => t.cusip)).toEqual(['TODAY', 'FUTURE']);
   });
 });
