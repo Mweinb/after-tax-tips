@@ -36,7 +36,12 @@ export function round(value: number, places: number): number {
 }
 
 export function withIndexRatios(tips: TipsIssue[], dailyCpi: number): Tips[] {
-  return tips.map((t) => ({ ...t, index_ratio: round(dailyCpi / t.ref_cpi, 5) }));
+  return tips.map((t) => {
+    const index_ratio = round(dailyCpi / t.ref_cpi, 5);
+    const adjusted_bid_price = t.bid_price != null ? round((t.bid_price / 100) * index_ratio * 1000, 2) : null;
+    const adjusted_ask_price = t.ask_price != null ? round((t.ask_price / 100) * index_ratio * 1000, 2) : null;
+    return { ...t, index_ratio, adjusted_bid_price, adjusted_ask_price };
+  });
 }
 
 /** Exclude TIPS whose maturity date is before today (New York time) */

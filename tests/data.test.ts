@@ -31,12 +31,27 @@ describe('computeDailyCpi', () => {
 });
 
 describe('index ratios and dates', () => {
-  it('rounds index ratios to 5 places', () => {
-    const [t] = withIndexRatios(
-      [{ cusip: 'X', dated_date: '2020-01-15', maturity_date: '2030-01-15', coupon_rate: 0.125, ref_cpi: 257.97 }],
+  it('rounds index ratios to 5 places and computes adjusted bid/ask bond prices to 2 places', () => {
+    const [withPrice, withoutPrice] = withIndexRatios(
+      [
+        {
+          cusip: 'X',
+          dated_date: '2020-01-15',
+          maturity_date: '2030-01-15',
+          coupon_rate: 0.125,
+          ref_cpi: 257.97,
+          bid_price: 99.125,
+          ask_price: 99.25,
+        },
+        { cusip: 'Y', dated_date: '2020-01-15', maturity_date: '2030-01-15', coupon_rate: 0.125, ref_cpi: 257.97 },
+      ],
       331.123456,
     );
-    expect(t.index_ratio).toBe(1.28357);
+    expect(withPrice.index_ratio).toBe(1.28357);
+    expect(withPrice.adjusted_bid_price).toBe(1272.34);
+    expect(withPrice.adjusted_ask_price).toBe(1273.94);
+    expect(withoutPrice.adjusted_bid_price).toBeNull();
+    expect(withoutPrice.adjusted_ask_price).toBeNull();
   });
 
   it('computes month offsets across year boundaries', () => {

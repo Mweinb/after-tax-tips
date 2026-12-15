@@ -8,11 +8,15 @@ export interface TipsIssue {
   maturity_date: string; // YYYY-MM-DD
   coupon_rate: number; // percent
   ref_cpi: number;
+  bid_price?: number | null;
+  ask_price?: number | null;
 }
 
 /** A TIPS issue with today's index ratio applied */
 export interface Tips extends TipsIssue {
   index_ratio: number;
+  adjusted_bid_price?: number | null;
+  adjusted_ask_price?: number | null;
 }
 
 export interface CpiPoint {

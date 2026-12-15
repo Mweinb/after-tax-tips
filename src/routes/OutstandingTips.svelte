@@ -1,6 +1,6 @@
 <script lang="ts">
   import { app } from '../lib/store.svelte';
-  import { fixed } from '../lib/format';
+  import { fixed, formatMoney } from '../lib/format';
 </script>
 
 <div class="card">
@@ -20,6 +20,8 @@
           <th>Coupon Rate (%)</th>
           <th>Ref CPI</th>
           <th>Index Ratio</th>
+          <th>Bid Price</th>
+          <th>Ask Price</th>
         </tr>
       </thead>
       <tbody>
@@ -31,9 +33,11 @@
             <td>{fixed(tip.coupon_rate, 3)}</td>
             <td>{fixed(tip.ref_cpi, 5)}</td>
             <td>{fixed(tip.index_ratio, 5)}</td>
+            <td>{tip.adjusted_bid_price != null ? `$${formatMoney(tip.adjusted_bid_price)}` : '---'}</td>
+            <td>{tip.adjusted_ask_price != null ? `$${formatMoney(tip.adjusted_ask_price)}` : '---'}</td>
           </tr>
         {:else}
-          <tr><td colspan="6" class="text-center">No TIPS data available.</td></tr>
+          <tr><td colspan="8" class="text-center">No TIPS data available.</td></tr>
         {/each}
       </tbody>
     </table>

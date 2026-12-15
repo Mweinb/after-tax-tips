@@ -12,6 +12,13 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { filterUnmaturedTips } from '../src/lib/data';
+import {
+  extractCsvForm,
+  extractFedInvestPriceDate,
+  FEDINVEST_URL,
+  parseFedInvestTipsPrices,
+  type FedInvestPrice,
+} from '../src/lib/fedinvest';
 
 const TIPS_URL =
   'https://api.fiscaldata.treasury.gov/services/api/fiscal_service/v1/accounting/od/tips_cpi_data_summary';
@@ -89,20 +96,78 @@ async function fetchCpi(apiKey: string) {
     .map(([as_of_date, cpi_value]) => ({ as_of_date, cpi_value }));
 }
 
+async function fetchFedInvestPrices(): Promise<Map<string, FedInvestPrice> | null> {
+  try {
+    const htmlRes = await fetch(FEDINVEST_URL, { signal: AbortSignal.timeout(30_000) });
+    if (!htmlRes.ok) throw new Error(`${htmlRes.status} ${htmlRes.statusText}`);
+    const html = await htmlRes.text();
+
+    const priceDate = extractFedInvestPriceDate(html);
+    if (!priceDate) {
+      console.warn('FedInvest prices not published yet; skipping price update');
+      return null;
+    }
+
+    const form = extractCsvForm(html, FEDINVEST_URL);
+    if (!form) throw new Error('Could not find CSVFormat form in FedInvest HTML');
+
+    const cookieHeader = htmlRes.headers.getSetCookie().map((c) => c.split(';')[0]).join('; ');
+    const csvRes = await fetch(form.url, {
+      method: 'POST',
+      headers: { Cookie: cookieHeader, 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: form.body,
+      signal: AbortSignal.timeout(30_000),
+    });
+    if (!csvRes.ok) throw new Error(`CSV ${csvRes.status} ${csvRes.statusText}`);
+
+    const prices = parseFedInvestTipsPrices(await csvRes.text());
+    console.log(`Fetched ${prices.size} TIPS prices from FedInvest (for ${priceDate})`);
+    return prices;
+  } catch (e) {
+    console.warn(`FedInvest price fetch failed: ${e instanceof Error ? e.message : e}`);
+    return null;
+  }
+}
+
+function loadExistingPrices(): Map<string, FedInvestPrice> {
+  const prices = new Map<string, FedInvestPrice>();
+  const tipsPath = resolve(outDir, 'tips.json');
+  if (!existsSync(tipsPath)) return prices;
+  try {
+    const existing = JSON.parse(readFileSync(tipsPath, 'utf8'));
+    for (const t of existing.data ?? []) {
+      const bid_price = typeof t?.bid_price === 'number' && isFinite(t.bid_price) ? t.bid_price : null;
+      const ask_price = typeof t?.ask_price === 'number' && isFinite(t.ask_price) ? t.ask_price : null;
+      if (t?.cusip && (bid_price !== null || ask_price !== null)) {
+        prices.set(t.cusip, { bid_price, ask_price });
+      }
+    }
+  } catch {
+    // ignore corrupt existing snapshot
+  }
+  return prices;
+}
+
 async function main() {
   loadDotEnv();
   const apiKey = process.env.FRED_API_KEY;
   if (!apiKey) throw new Error('FRED_API_KEY is not set (environment or .env)');
 
-  const [tips, cpi] = await Promise.all([fetchTips(), fetchCpi(apiKey)]);
+  const [tips, cpi, fedInvestPrices] = await Promise.all([fetchTips(), fetchCpi(apiKey), fetchFedInvestPrices()]);
   if (tips.length === 0) throw new Error('No TIPS records returned');
   if (cpi.length === 0) throw new Error('No CPI observations returned');
 
+  const prices = fedInvestPrices && fedInvestPrices.size > 0 ? fedInvestPrices : loadExistingPrices();
+  const tipsWithPrices = tips.map((t: any) => {
+    const p = prices.get(t.cusip);
+    return { ...t, bid_price: p?.bid_price ?? null, ask_price: p?.ask_price ?? null };
+  });
+
   const fetched = new Date().toISOString().slice(0, 10);
   mkdirSync(outDir, { recursive: true });
-  writeFileSync(resolve(outDir, 'tips.json'), JSON.stringify({ fetched, data: tips }));
+  writeFileSync(resolve(outDir, 'tips.json'), JSON.stringify({ fetched, data: tipsWithPrices }));
   writeFileSync(resolve(outDir, 'cpi.json'), JSON.stringify({ fetched, data: cpi }));
-  console.log(`Wrote ${tips.length} TIPS and ${cpi.length} CPI observations to ${outDir}`);
+  console.log(`Wrote ${tipsWithPrices.length} TIPS and ${cpi.length} CPI observations to ${outDir}`);
 }
 
 main().catch((e) => {
