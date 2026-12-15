@@ -234,7 +234,7 @@
   <p class="text-secondary mb-4">
     The following changes have been made to your owned TIPS. You can save this list to a CSV file.
   </p>
-  <div class="table-container mb-4">
+  <div class="table-container" style="margin-bottom: 0.5rem;">
     <table>
       <thead>
         <tr>
@@ -244,7 +244,7 @@
           <th>Coupon</th>
           <th>Account Type</th>
           <th class="text-right">Quantity</th>
-          <th class="text-right">Approx Cost</th>
+          <th class="text-right">Approx Cost*</th>
         </tr>
       </thead>
       <tbody>
@@ -280,6 +280,7 @@
       {/if}
     </table>
   </div>
+  <p class="text-secondary mb-4" style="font-size: 0.85rem;">* Does not include accrued interest</p>
   <div class="flex justify-between items-center">
     <button type="button" class="btn btn-primary" onclick={saveChangeList}>Save to CSV</button>
     <button type="button" class="btn btn-secondary" onclick={() => (changeListOpen = false)}>Close</button>
