@@ -15,6 +15,8 @@ import { filterUnmaturedTips } from '../src/lib/data';
 import {
   extractCsvForm,
   extractFedInvestPriceDate,
+  extractHistoricalDateForm,
+  FEDINVEST_HISTORICAL_URL,
   FEDINVEST_URL,
   parseFedInvestTipsPrices,
   type FedInvestPrice,
@@ -96,33 +98,81 @@ async function fetchCpi(apiKey: string) {
     .map(([as_of_date, cpi_value]) => ({ as_of_date, cpi_value }));
 }
 
-async function fetchFedInvestPrices(): Promise<Map<string, FedInvestPrice> | null> {
+function mergeCookies(existing: string, res: Response): string {
+  const map = new Map<string, string>();
+  for (const part of existing.split(';')) {
+    const trimmed = part.trim();
+    const eq = trimmed.indexOf('=');
+    if (eq > 0) map.set(trimmed.slice(0, eq), trimmed.slice(eq + 1));
+  }
+  for (const raw of res.headers.getSetCookie()) {
+    const pair = raw.split(';')[0].trim();
+    const eq = pair.indexOf('=');
+    if (eq > 0) map.set(pair.slice(0, eq), pair.slice(eq + 1));
+  }
+  return [...map.entries()].map(([k, v]) => `${k}=${v}`).join('; ');
+}
+
+interface FedInvestResult {
+  prices: Map<string, FedInvestPrice>;
+  priceDate: string;
+}
+
+async function downloadCsvPrices(html: string, cookies: string, baseUrl: string): Promise<FedInvestResult | null> {
+  const priceDate = extractFedInvestPriceDate(html);
+  if (!priceDate) return null;
+
+  const form = extractCsvForm(html, baseUrl);
+  if (!form) throw new Error('Could not find CSVFormat form in FedInvest HTML');
+
+  const csvRes = await fetch(form.url, {
+    method: 'POST',
+    headers: { Cookie: cookies, 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: form.body,
+    signal: AbortSignal.timeout(30_000),
+  });
+  if (!csvRes.ok) throw new Error(`CSV ${csvRes.status} ${csvRes.statusText}`);
+
+  const prices = parseFedInvestTipsPrices(await csvRes.text());
+  console.log(`Fetched ${prices.size} TIPS prices from FedInvest (for ${priceDate})`);
+  return { prices, priceDate };
+}
+
+async function fetchFedInvestPrices(): Promise<FedInvestResult | null> {
   try {
     const htmlRes = await fetch(FEDINVEST_URL, { signal: AbortSignal.timeout(30_000) });
     if (!htmlRes.ok) throw new Error(`${htmlRes.status} ${htmlRes.statusText}`);
     const html = await htmlRes.text();
+    const cookies = mergeCookies('', htmlRes);
 
-    const priceDate = extractFedInvestPriceDate(html);
-    if (!priceDate) {
-      console.warn('FedInvest prices not published yet; skipping price update');
-      return null;
-    }
+    const todayResult = await downloadCsvPrices(html, cookies, FEDINVEST_URL);
+    if (todayResult) return todayResult;
 
-    const form = extractCsvForm(html, FEDINVEST_URL);
-    if (!form) throw new Error('Could not find CSVFormat form in FedInvest HTML');
+    console.warn('FedInvest current-day prices not published yet; falling back to latest historical price date');
+    const histRes = await fetch(FEDINVEST_HISTORICAL_URL, { signal: AbortSignal.timeout(30_000) });
+    if (!histRes.ok) throw new Error(`Historical page ${histRes.status} ${histRes.statusText}`);
+    const histHtml = await histRes.text();
+    const histCookies = mergeCookies('', histRes);
 
-    const cookieHeader = htmlRes.headers.getSetCookie().map((c) => c.split(';')[0]).join('; ');
-    const csvRes = await fetch(form.url, {
+    const dateForm = extractHistoricalDateForm(histHtml, FEDINVEST_HISTORICAL_URL);
+    if (!dateForm) throw new Error('Could not find fromToDate form in FedInvest historical HTML');
+
+    const detailRes = await fetch(dateForm.url, {
       method: 'POST',
-      headers: { Cookie: cookieHeader, 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: form.body,
+      headers: { Cookie: histCookies, 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: dateForm.body,
       signal: AbortSignal.timeout(30_000),
     });
-    if (!csvRes.ok) throw new Error(`CSV ${csvRes.status} ${csvRes.statusText}`);
+    if (!detailRes.ok) throw new Error(`Historical detail ${detailRes.status} ${detailRes.statusText}`);
+    const detailHtml = await detailRes.text();
+    const detailCookies = mergeCookies(histCookies, detailRes);
 
-    const prices = parseFedInvestTipsPrices(await csvRes.text());
-    console.log(`Fetched ${prices.size} TIPS prices from FedInvest (for ${priceDate})`);
-    return prices;
+    const histResult = await downloadCsvPrices(detailHtml, detailCookies, FEDINVEST_HISTORICAL_URL);
+    if (!histResult) {
+      console.warn('FedInvest historical prices page did not contain a price date; skipping price update');
+      return null;
+    }
+    return histResult;
   } catch (e) {
     console.warn(`FedInvest price fetch failed: ${e instanceof Error ? e.message : e}`);
     return null;
@@ -160,10 +210,10 @@ async function main() {
   if (cpi.length === 0) throw new Error('No CPI observations returned');
 
   const fetched = new Date().toISOString().slice(0, 10);
-  const hasFreshPrices = fedInvestPrices !== null && fedInvestPrices.size > 0;
+  const hasFreshPrices = fedInvestPrices !== null && fedInvestPrices.prices.size > 0;
   const existing = hasFreshPrices ? null : loadExistingPrices();
-  const prices = hasFreshPrices ? fedInvestPrices : existing!.prices;
-  const prices_fetched = hasFreshPrices ? fetched : existing!.pricesFetched;
+  const prices = hasFreshPrices ? fedInvestPrices.prices : existing!.prices;
+  const prices_fetched = hasFreshPrices ? fedInvestPrices.priceDate : existing!.pricesFetched;
   const tipsWithPrices = tips.map((t: any) => {
     const p = prices.get(t.cusip);
     return { ...t, bid_price: p?.bid_price ?? null, ask_price: p?.ask_price ?? null };

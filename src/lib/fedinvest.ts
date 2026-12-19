@@ -1,4 +1,5 @@
 export const FEDINVEST_URL = 'https://www.treasurydirect.gov/GA-FI/FedInvest/todaySecurityPriceDetail';
+export const FEDINVEST_HISTORICAL_URL = 'https://www.treasurydirect.gov/GA-FI/FedInvest/selectSecurityPriceDate.htm';
 
 const MONTHS: Record<string, number> = {
   Jan: 1,
@@ -32,9 +33,10 @@ export function extractFedInvestPriceDate(html: string): string | null {
   return null;
 }
 
-/** Extract the CSVFormat form action URL and hidden inputs (including _csrf) from FedInvest HTML. */
-export function extractCsvForm(html: string, baseUrl: string = FEDINVEST_URL): { url: string; body: URLSearchParams } | null {
-  const formMatch = html.match(/<form([^>]*id="CSVFormat"[^>]*)>([\s\S]*?)<\/form>/i);
+/** Extract a form's action URL and input name/value pairs (including _csrf) by id from FedInvest HTML. */
+function extractFormById(html: string, formId: string, baseUrl: string): { url: string; body: URLSearchParams } | null {
+  const formRegex = new RegExp(`<form([^>]*id="${formId}"[^>]*)>([\\s\\S]*?)<\\/form>`, 'i');
+  const formMatch = html.match(formRegex);
   if (!formMatch) return null;
   const actionMatch = formMatch[1].match(/action="([^"]+)"/i);
   if (!actionMatch) return null;
@@ -45,6 +47,19 @@ export function extractCsvForm(html: string, baseUrl: string = FEDINVEST_URL): {
     body.set(inputTag[1], valueMatch ? valueMatch[1] : '');
   }
   return { url: new URL(actionMatch[1], baseUrl).toString(), body };
+}
+
+/** Extract the CSVFormat form action URL and hidden inputs (including _csrf) from FedInvest HTML. */
+export function extractCsvForm(html: string, baseUrl: string = FEDINVEST_URL): { url: string; body: URLSearchParams } | null {
+  return extractFormById(html, 'CSVFormat', baseUrl);
+}
+
+/** Extract the Historical Prices date selection form (fromToDate) from FedInvest HTML. */
+export function extractHistoricalDateForm(
+  html: string,
+  baseUrl: string = FEDINVEST_HISTORICAL_URL,
+): { url: string; body: URLSearchParams } | null {
+  return extractFormById(html, 'fromToDate', baseUrl);
 }
 
 export interface FedInvestPrice {

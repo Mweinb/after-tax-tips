@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   extractCsvForm,
   extractFedInvestPriceDate,
+  extractHistoricalDateForm,
   parseFedInvestTipsPrices,
 } from '../src/lib/fedinvest';
 
@@ -32,6 +33,28 @@ describe('extractCsvForm', () => {
     expect(form!.url).toBe('https://www.treasurydirect.gov/GA-FI/FedInvest/todaySecurityPriceDetail.csv');
     expect(form!.body.get('_csrf')).toBe('abc-123');
     expect(form!.body.get('priceDate')).toBe('2026-12-15');
+  });
+});
+
+describe('extractHistoricalDateForm', () => {
+  it('extracts action URL, pre-filled priceDate, and _csrf from fromToDate form', () => {
+    const html = `
+      <form id="fromToDate" action="/GA-FI/FedInvest/selectSecurityPriceDate" method="post">
+        <input id="priceDate" name="priceDate" type="date" value="2026-12-18" required="required" />
+        <input type="submit" value="Show Prices" class="action" name="submit" />
+        <input type="hidden" name="_csrf" value="xyz-789" />
+      </form>
+    `;
+    const form = extractHistoricalDateForm(html);
+    expect(form).not.toBeNull();
+    expect(form!.url).toBe('https://www.treasurydirect.gov/GA-FI/FedInvest/selectSecurityPriceDate');
+    expect(form!.body.get('priceDate')).toBe('2026-12-18');
+    expect(form!.body.get('submit')).toBe('Show Prices');
+    expect(form!.body.get('_csrf')).toBe('xyz-789');
+  });
+
+  it('returns null when fromToDate form is absent', () => {
+    expect(extractHistoricalDateForm('<form id="other"></form>')).toBeNull();
   });
 });
 
